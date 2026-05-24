@@ -1,0 +1,42 @@
+# =========================================================================
+# Render Blueprint Specification (render.yaml)
+# Enables one-click reproducible deployments on Render
+# =========================================================================
+services:
+  - type: web
+    name: polling-backend
+    env: docker
+    dockerfilePath: Dockerfile
+    plan: free # Standard free plan, can be scaled as needed
+    region: oregon # Render's standard region, change if needed
+    envVars:
+      - key: PORT
+        value: 8080
+      
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      
+      # Database connection variables (to be added via Render UI or filled after import)
+      - key: SPRING_DATASOURCE_URL
+        sync: false # Set to your Supabase JDBC connection URL (e.g., jdbc:postgresql://db.supabase.co:5432/postgres)
+      
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false # Set to your Supabase username (e.g., postgres)
+      
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false # Set to your Supabase password
+      
+      # JPA configurations for production
+      - key: SPRING_JPA_DDL_AUTO
+        value: validate # Safely validates database schema against entities on startup instead of modifying it
+      
+      # Connection pool sizing
+      - key: HIKARI_MAX_POOL_SIZE
+        value: 10
+      
+      - key: HIKARI_MIN_IDLE
+        value: 2
+      
+      # CORS Allowed Origins
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://*.vercel.app,http://localhost:3000,http://localhost:5173"

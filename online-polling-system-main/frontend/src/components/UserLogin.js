@@ -1,0 +1,136 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import userService from '../services/userService';
+import { supabase } from '../services/supabaseClient';
+import { parseValidationErrors } from '../utils/validationUtils';
+
+const UserLogin = () => {
+  const [formData, setFormData] = useState({
+    email: '',
+    password: ''
+  });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { loginUser } = useAuth();
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      // 1. Authenticate with Supabase Auth
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password
+      });
+
+      if (authError) {
+        throw new Error(authError.message);
+      }
+
+      // Store token so our Axios request interceptor automatically sends it in the Authorization header
+      localStorage.setItem('token', data.session.access_token);
+
+      // 2. Fetch the corresponding profile from Spring Boot (sends email only, no password!)
+      const response = await userService.loginUser({
+        email: formData.email
+      });
+      
+      if (response.user) {
+        loginUser(response.user);
+        navigate('/user/dashboard');
+      } else {
+        setError('Login failed. Synchronizing your local profile failed.');
+      }
+    } catch (err) {
+      setError(err.message || 'Login failed. Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container-fluid vh-100 d-flex justify-content-center align-items-center bg-light">
+      <div className="row w-100">
+        <div className="col-md-6 col-lg-4 mx-auto">
+          <div className="card shadow">
+            <div className="card-body p-5">
+              <div className="text-center mb-4">
+                <h2 className="text-primary">User Login</h2>
+                <p className="text-muted">Sign in to participate in polls</p>
+              </div>
+
+              {error && (
+                <div className="alert alert-danger" role="alert">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit}>
+                <div className="mb-3">
+                  <label htmlFor="email" className="form-label">Email</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    id="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="password" className="form-label">Password</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    id="password"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-primary w-100 mb-3"
+                  disabled={loading}
+                >
+                  {loading ? 'Signing in...' : 'Sign In'}
+                </button>
+              </form>
+
+              <div className="text-center">
+                <p className="mb-2">
+                  Don't have an account?{' '}
+                  <Link to="/user/register" className="text-primary">
+                    Register here
+                  </Link>
+                </p>
+                <p className="mb-0">
+                  <Link to="/admin/login" className="text-secondary">
+                    Admin Login
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default UserLogin;
